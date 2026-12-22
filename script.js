@@ -231,7 +231,7 @@ function showLoginForm() {
     type: 'form',
     title: 'Login',
     fields: [
-      { id: 'nickname', label: 'Nickname', type: 'text', placeholder: 'Enter Nickname' },
+      { id: 'nickname', label: 'Nickname', type: 'text', placeholder: 'Letters and numbers only' },
       { id: 'password', label: 'Password', type: 'password', placeholder: 'Enter Password' }
     ],
     okText: 'Login',
@@ -244,8 +244,8 @@ function showRegisterForm() {
     type: 'form',
     title: 'Register',
     fields: [
-      { id: 'nickname', label: 'Nickname', type: 'text', placeholder: 'Choose a Nickname' },
-      { id: 'password', label: 'Password (min 6 chars)', type: 'password', placeholder: 'Choose a Password' },
+      { id: 'nickname', label: 'Nickname', type: 'text', placeholder: 'Letters and numbers only' },
+      { id: 'password', label: 'Password (6–16 chars)', type: 'password', placeholder: 'Choose a Password' },
       { id: 'confirmPassword', label: 'Confirm Password', type: 'password', placeholder: 'Confirm Password' },
       {
         id: 'acceptLegal',
@@ -590,6 +590,7 @@ const exerciseDemoUrls = {
   "Biceps Curl 1 arm": "https://firebasestorage.googleapis.com/v0/b/gym-grinder2.firebasestorage.app/o/Biceps%20Curl%201%20arm.mp4?alt=media&token=46c9a12f-f9c3-4f0f-b4c2-fb69b48c1e55",
   "Bulgarian Split Squat 1 leg bodyweight": "https://firebasestorage.googleapis.com/v0/b/gym-grinder2.firebasestorage.app/o/Bulgarian%20Split%20Squat.mp4?alt=media&token=7a16b57a-81ae-44b6-939e-dfd0c1b35e2e",
   "Chest Fly 1 arm": "https://firebasestorage.googleapis.com/v0/b/gym-grinder2.firebasestorage.app/o/cheast%20fly.mp4?alt=media&token=43c859fa-8a7f-4371-a016-032cb4084cb4",
+  "Chest Press Machine 1 arm": "",
   "Chin Ups bodyweight": "",
   "Crunches": "https://firebasestorage.googleapis.com/v0/b/gym-grinder2.firebasestorage.app/o/crunches.mp4?alt=media&token=613bdd88-f9e6-47ff-a6b6-9e19e139b246",
   "Deadlift 2 arms": "https://firebasestorage.googleapis.com/v0/b/gym-grinder2.firebasestorage.app/o/deadlift.mp4?alt=media&token=fb237c09-3f29-43a8-b778-774137ce0c53",
@@ -934,7 +935,7 @@ async function handleLogin() {
   if (!result) return; // user cancelled
 
   const { nickname, password } = result;
-  const email = `${nickname.toLowerCase().replace(/\s+/g, '')}@gymgrinder.app`;
+  const email = `${nickname.toLowerCase()}@gymgrinder.app`;
 
   try {
     pendingNewSession = true; // this login takes over and kicks any other device
@@ -963,8 +964,15 @@ async function handleRegister() {
     return;
   }
 
-  if (password.length < 6) {
-    await showAlert('Password must be at least 6 characters!');
+  // Nickname: letters and numbers only, 3–16 characters
+  if (!/^[a-zA-Z0-9]{3,16}$/.test(nickname)) {
+    await showAlert('Nickname must be 3–16 characters and contain only letters and numbers.');
+    return;
+  }
+
+  // Password: 6–16 characters
+  if (password.length < 6 || password.length > 16) {
+    await showAlert('Password must be between 6 and 16 characters!');
     return;
   }
   if (password !== confirmPassword) {
@@ -972,7 +980,7 @@ async function handleRegister() {
     return;
   }
 
-  const email = `${nickname.toLowerCase().replace(/\s+/g, '')}@gymgrinder.app`;
+  const email = `${nickname.toLowerCase()}@gymgrinder.app`;
 
   try {
     const userCred = await auth.createUserWithEmailAndPassword(email, password);
@@ -1169,7 +1177,7 @@ async function loadProfile(uid) {
     const header = document.getElementById('profile-header');
     if (header) {
       header.innerHTML = `
-        <strong>${data.nickname}</strong><br>
+        <strong>${escapeHtml(data.nickname)}</strong><br>
         Level ${data.level} · ${data.xp || 0} / ${nextLevelXP} XP · Strength ${data.strength || 10}
       `;
     }
@@ -1305,12 +1313,12 @@ async function loadHistory(uid) {
         ? `<span>${s.kilometers ?? '—'} km</span>`
         : `<span>${s.weight ?? '—'} kg</span><span>×</span><span>${s.reps ?? '—'} reps</span>`;
       const trainBadge = s.trainName
-        ? `<div class="set-train">📋 ${s.trainName}</div>`
+        ? `<div class="set-train">📋 ${escapeHtml(s.trainName)}</div>`
         : '';
       html += `
         <div class="set-card">
           ${trainBadge}
-          <div class="set-exercise">${s.exercise || '—'}${isCardio ? ' 🏃' : ' 🏋️'}</div>
+          <div class="set-exercise">${escapeHtml(s.exercise || '—')}${isCardio ? ' 🏃' : ' 🏋️'}</div>
           <div class="set-details">
             ${details}
           </div>
@@ -1508,7 +1516,7 @@ async function logWorkout() {
 
     const logMsg = document.getElementById('log-message');
     if (logMsg) {
-      logMsg.innerHTML = `✅ +${xpGain} XP from ${exercise}!<br><span class="muscle-gains">${muscleMsg}</span>`;
+      logMsg.innerHTML = `✅ +${xpGain} XP from ${escapeHtml(exercise)}!<br><span class="muscle-gains">${escapeHtml(muscleMsg)}</span>`;
     }
 
     // Refresh the profile button text (no extra read)
@@ -1780,7 +1788,7 @@ async function logCardio() {
 
     const logMsg = document.getElementById('cardio-log-message');
     if (logMsg) {
-      logMsg.innerHTML = `✅ +${xpGain} XP from ${exercise} (${km} km)!<br><span class="muscle-gains">Cardio +${xpGain}</span>`;
+      logMsg.innerHTML = `✅ +${xpGain} XP from ${escapeHtml(exercise)} (${km} km)!<br><span class="muscle-gains">Cardio +${xpGain}</span>`;
     }
 
     // Refresh the profile button text
@@ -1918,7 +1926,7 @@ async function loadLeaderboards() {
     let html = '<h3>🌍 Global Top 20</h3><ol>';
     globalSnap.forEach(doc => {
       const d = doc.data();
-      html += `<li>${d.nickname} — Level ${d.level} (${d.xp} XP)</li>`;
+      html += `<li>${escapeHtml(d.nickname)} — Level ${d.level} (${d.xp} XP)</li>`;
     });
     html += '</ol>';
     const globalLb = document.getElementById('global-lb');
@@ -1943,7 +1951,7 @@ async function loadLeaderboards() {
       const d = doc.data();
       // Only show players who are active today
       if (d.lastDailyReset === today) {
-        dailyHTML += `<li>${d.nickname} — ${d.dailyXP || 0} XP</li>`;
+        dailyHTML += `<li>${escapeHtml(d.nickname)} — ${d.dailyXP || 0} XP</li>`;
         count++;
       }
     });
@@ -1974,7 +1982,7 @@ async function loadLeaderboards() {
       const d = doc.data();
       // Only show players who are active this week
       if (d.lastWeeklyReset === weekStart) {
-        weeklyHTML += `<li>${d.nickname} — ${d.weeklyXP || 0} XP</li>`;
+        weeklyHTML += `<li>${escapeHtml(d.nickname)} — ${d.weeklyXP || 0} XP</li>`;
         count++;
       }
     });
